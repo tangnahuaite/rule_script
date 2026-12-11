@@ -104,6 +104,7 @@ IP-CIDR6,2404:6500:dcb3::/48,no-resolve
 IP-CIDR6,2404:7600:101::/48,no-resolve
 IP-CIDR6,2404:c300::/32,no-resolve
 IP-CIDR6,2404:c940::/48,no-resolve
+IP-CIDR6,2404:ccc0:263::/48,no-resolve
 IP-CIDR6,2405:1480:1000::/48,no-resolve
 IP-CIDR6,2405:1480:2000::/48,no-resolve
 IP-CIDR6,2405:1480:3001::/48,no-resolve
