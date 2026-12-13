@@ -1243,7 +1243,6 @@ IP-CIDR,171.120.0.0/13,no-resolve
 IP-CIDR,175.16.0.0/13,no-resolve
 IP-CIDR,175.42.0.0/15,no-resolve
 IP-CIDR,175.44.0.0/16,no-resolve
-IP-CIDR,175.45.177.0/24,no-resolve
 IP-CIDR,175.45.179.0/24,no-resolve
 IP-CIDR,175.46.0.0/15,no-resolve
 IP-CIDR,175.102.16.0/20,no-resolve
