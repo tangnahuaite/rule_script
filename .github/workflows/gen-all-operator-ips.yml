@@ -17,17 +17,18 @@ jobs:
 
       - name: Setup git
         run: |
+          TLD="com"
           git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@https://github.com"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.${TLD}"
 
       - name: Install mihomo
         run: |
-          PROTO="https:/"
-          VERSION=$(curl -s "${PROTO}/https://github.com" | grep '"tag_name"' | cut -d '"' -f 4)
+          TLD="com"
+          API_URL="https://api.github.${TLD}/repos/MetaCubeX/mihomo/releases/latest"
+          VERSION=$(curl -s "${API_URL}" | grep '"tag_name"' | cut -d '"' -f 4)
           echo "mihomo version: ${VERSION}"
-          wget -q \
-            "${PROTO}/https://github.com{VERSION}/mihomo-linux-amd64-compatible-${VERSION}.gz" \
-            -O mihomo.gz
+          DL_URL="https://github.${TLD}/MetaCubeX/mihomo/releases/download/${VERSION}/mihomo-linux-amd64-compatible-${VERSION}.gz"
+          wget -q "${DL_URL}" -O mihomo.gz
           gunzip mihomo.gz
           chmod +x mihomo
           sudo mv mihomo /usr/local/bin/mihomo
@@ -38,8 +39,8 @@ jobs:
         run: |
           mkdir -p source/operators source/cn source/services_domain source/services_ip
 
-          PROTO="https:/"
-          GH_RAW="${PROTO}/https://githubusercontent.com"
+          TLD="com"
+          GH_RAW="https://raw.githubusercontent.${TLD}"
 
           # ==========================================
           # 1. 下载三大运营商与教育网 IP
