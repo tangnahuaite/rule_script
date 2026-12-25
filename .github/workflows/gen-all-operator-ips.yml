@@ -78,6 +78,9 @@ jobs:
             "Telegram:telegram"
             "Microsoft:microsoft"
             "Cloudflare:cloudflare"
+            "Google:google"
+            "YouTube:youtube"
+            "GitHub:github"
           )
 
           for item in "${DOMAIN_SERVICES[@]}"; do
@@ -96,6 +99,7 @@ jobs:
             "Twitter:twitter"
             "Telegram:telegram"
             "Cloudflare:cloudflare"
+            "Google:google"
           )
 
           for item in "${IP_SERVICES[@]}"; do
