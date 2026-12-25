@@ -220,7 +220,6 @@ IP-CIDR6,2408:8310::/30,no-resolve
 IP-CIDR6,2408:832a::/32,no-resolve
 IP-CIDR6,2408:832e::/31,no-resolve
 IP-CIDR6,2408:8330::/30,no-resolve
-IP-CIDR6,2408:8338::/32,no-resolve
 IP-CIDR6,2408:8340::/32,no-resolve
 IP-CIDR6,2408:8344::/30,no-resolve
 IP-CIDR6,2408:8348::/30,no-resolve
