@@ -81,6 +81,7 @@ jobs:
             "Google:google"
             "YouTube:youtube"
             "GitHub:github"
+            "Tencent:tencent"
           )
 
           for item in "${DOMAIN_SERVICES[@]}"; do
