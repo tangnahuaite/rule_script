@@ -1,358 +1,205 @@
-name: "Generate mihomo IP and Domain rules MRS"
+name: "Generate mihomo and Surge IP/Domain rules"
 
 on:
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
 
-
 jobs:
   build:
-
     runs-on: ubuntu-latest
 
-
     steps:
-
       - name: Checkout repo
         uses: actions/checkout@v5
         with:
           persist-credentials: true
 
-
       - name: Setup git
         run: |
           git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-
+          git config --global user.email "41898282+github-actions[bot]@https://github.com"
 
       - name: Install mihomo
         run: |
-
-          VERSION=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | grep '"tag_name"' | cut -d '"' -f 4)
-
+          VERSION=$(curl -s https://github.com | grep '"tag_name"' | cut -d '"' -f 4)
           echo "mihomo version: ${VERSION}"
-
-
           wget -q \
-          https://github.com/MetaCubeX/mihomo/releases/download/${VERSION}/mihomo-linux-amd64-compatible-${VERSION}.gz \
-          -O mihomo.gz
-
-
+            "https://github.com{VERSION}/mihomo-linux-amd64-compatible-${VERSION}.gz" \
+            -O mihomo.gz
           gunzip mihomo.gz
-
           chmod +x mihomo
-
           sudo mv mihomo /usr/local/bin/mihomo
-
-
           mihomo -v
 
-
-
-      - name: Download source rules
-        run: |
-
-          mkdir -p source
-
-
-          # China Mobile
-
-          curl -sL https://raw.githubusercontent.com/gaoyifan/china-operator-ip/refs/heads/ip-lists/cmcc.txt \
-          -o source/cmcc4.txt
-
-          curl -sL https://raw.githubusercontent.com/gaoyifan/china-operator-ip/refs/heads/ip-lists/cmcc6.txt \
-          -o source/cmcc6.txt
-
-
-
-          # China Unicom
-
-          curl -sL https://raw.githubusercontent.com/gaoyifan/china-operator-ip/refs/heads/ip-lists/unicom.txt \
-          -o source/cucc4.txt
-
-          curl -sL https://raw.githubusercontent.com/gaoyifan/china-operator-ip/refs/heads/ip-lists/unicom6.txt \
-          -o source/cucc6.txt
-
-
-
-          # China Telecom
-
-          curl -sL https://raw.githubusercontent.com/gaoyifan/china-operator-ip/refs/heads/ip-lists/chinanet.txt \
-          -o source/ctcc4.txt
-
-          curl -sL https://raw.githubusercontent.com/gaoyifan/china-operator-ip/refs/heads/ip-lists/chinanet6.txt \
-          -o source/ctcc6.txt
-
-
-
-          # CERNET
-
-          curl -sL https://raw.githubusercontent.com/gaoyifan/china-operator-ip/refs/heads/ip-lists/cernet.txt \
-          -o source/cernet4.txt
-
-          curl -sL https://raw.githubusercontent.com/gaoyifan/china-operator-ip/refs/heads/ip-lists/cernet6.txt \
-          -o source/cernet6.txt
-
-
-
-          # ChinaMax Domain
-
-          curl -sL https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/ChinaMax/ChinaMax_Domain.yaml \
-          -o source/ChinaMax_Domain.yaml
-
-
-
-          # ChinaMax IP
-
-          curl -sL https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/ChinaMax/ChinaMax_IP.yaml \
-          -o source/ChinaMax_IP.yaml
-
-
-
-      - name: Clean source files
-        run: |
-
-          for file in source/*.txt
-          do
-
-            sed -i 's/\r//g' "$file"
-
-            sed -i \
-            '/^[[:space:]]*$/d;
-             /^[[:space:]]*#/d;
-             s/[[:space:]]//g' "$file"
-
-          done
-
-
-
-
-      - name: Generate YAML LIST MRS
+      - name: Download and generate all rules
         shell: bash
         run: |
+          mkdir -p source/operators source/cn source/services_domain source/services_ip
 
+          # ==========================================
+          # 1. 下载三大运营商与教育网 IP
+          # ==========================================
+          curl -sL https://githubusercontent.com -o source/operators/cmcc4.txt
+          curl -sL https://githubusercontent.com -o source/operators/cmcc6.txt
+          curl -sL https://githubusercontent.com -o source/operators/cucc4.txt
+          curl -sL https://githubusercontent.com -o source/operators/cucc6.txt
+          curl -sL https://githubusercontent.com -o source/operators/ctcc4.txt
+          curl -sL https://githubusercontent.com -o source/operators/ctcc6.txt
+          curl -sL https://githubusercontent.com -o source/operators/cernet4.txt
+          curl -sL https://githubusercontent.com -o source/operators/cernet6.txt
 
+          # ==========================================
+          # 2. 下载中国大陆总规则 (替代 blackmatrix7 ChinaMax)
+          # ==========================================
+          META_BASE="https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo"
+          curl -sL "${META_BASE}/geosite/cn.list" -o source/cn/ChinaMax_Domain.txt
+          curl -sL "${META_BASE}/geoip/cn.list" -o source/cn/ChinaMax_IP.txt
+
+          # ==========================================
+          # 3. 批量下载指定海外服务域名 (Geosite)
+          # 格式: "输出文件名:MetaCubeX仓库geosite文件名"
+          # ==========================================
+          DOMAIN_SERVICES=(
+            "Apple:apple"
+            "Adobe:adobe"
+            "Netflix:netflix"
+            "Disney:disney"
+            "Spotify:spotify"
+            "PayPal:paypal"
+            "OpenAI:openai"
+            "Reddit:reddit"
+            "Twitter:twitter"
+            "Telegram:telegram"
+            "Microsoft:microsoft"
+            "Cloudflare:cloudflare"
+          )
+
+          for item in "${DOMAIN_SERVICES[@]}"; do
+            out_name="${item%%:*}"
+            src_name="${item##*:}"
+            echo "Downloading Geosite: ${src_name} -> ${out_name}"
+            curl -sfL "${META_BASE}/geosite/${src_name}.list" -o "source/services_domain/${out_name}.txt" || echo "Warning: Failed to fetch ${src_name}"
+          done
+
+          # ==========================================
+          # 4. 批量下载指定海外服务 IP 段 (GeoIP)
+          # (MetaCubeX 官方包含这 5 个服务的独立 IP 库)
+          # ==========================================
+          IP_SERVICES=(
+            "Apple:apple"
+            "Netflix:netflix"
+            "Twitter:twitter"
+            "Telegram:telegram"
+            "Cloudflare:cloudflare"
+          )
+
+          for item in "${IP_SERVICES[@]}"; do
+            out_name="${item%%:*}"
+            src_name="${item##*:}"
+            echo "Downloading GeoIP: ${src_name} -> ${out_name}"
+            curl -sfL "${META_BASE}/geoip/${src_name}.list" -o "source/services_ip/${out_name}.txt" || echo "Warning: Failed to fetch geoip/${src_name}"
+          done
+
+          # ==========================================
+          # 5. 清洗所有下载的文本文件 (去回车、去空行、去注释)
+          # ==========================================
+          find source -type f -name "*.txt" | while read -r file; do
+            sed -i 's/\r//g' "$file"
+            sed -i '/^[[:space:]]*$/d; /^[[:space:]]*#/d; s/[[:space:]]//g' "$file"
+          done
+
+          # ==========================================
+          # 6. 创建输出目录与转换函数
+          # ==========================================
           mkdir -p rule_script/Mihomo/China-Operator_IP
           mkdir -p rule_script/Mihomo/China_IP
           mkdir -p rule_script/Mihomo/China_Domain
-
-
           mkdir -p rule_script/Clash/China-Operator_IP
           mkdir -p rule_script/Surge/China-Operator_IP
+          mkdir -p rule_script/Surge/China_IP
+          mkdir -p rule_script/Surge/China_Domain
+          mkdir -p rule_script/Surge/Domain
+          mkdir -p rule_script/Surge/IP
 
-
-
-
-          make_yaml()
-          {
-
+          # 转换纯域名列表为 Surge DOMAIN-SET
+          to_surge_domain_set() {
             input="$1"
             output="$2"
-
-
-            echo "# generated by github actions" > "$output"
-            echo "payload:" >> "$output"
-
-
-            while read -r ip
-            do
-
-              echo "  - $ip" >> "$output"
-
-            done < "$input"
-
+            echo "# generated by github actions (Surge DOMAIN-SET)" > "$output"
+            sed 's/^+\././g' "$input" >> "$output"
           }
 
-
-
-
-
-          make_list()
-          {
-
+          # 转换纯 CIDR 列表为 Surge RULE-SET (自动区分 IPv4/IPv6)
+          to_surge_ip_ruleset() {
             input="$1"
             output="$2"
-            type="$3"
-
-
-            echo "# generated by github actions" > "$output"
-
-
-            while read -r ip
-            do
-
-              echo "${type},${ip},no-resolve" >> "$output"
-
-            done < "$input"
-
+            echo "# generated by github actions (Surge RULE-SET)" > "$output"
+            awk '/:/ {print "IP-CIDR6," $0 ",no-resolve"} !/:/ && NF {print "IP-CIDR," $0 ",no-resolve"}' "$input" >> "$output"
           }
 
-
-
-
-
-          make_ip_mrs()
-          {
-
-            input="$1"
-            output="$2"
-
-
-            echo "payload:" > temp.yaml
-
-
-            while read -r ip
-            do
-
-              echo "  - $ip" >> temp.yaml
-
-            done < "$input"
-
-
-
-            mihomo convert-ruleset ipcidr yaml temp.yaml "$output"
-
-
-            rm -f temp.yaml
-
-          }
-
-
-
-
-
-          make_domain_mrs()
-          {
-
-            input="$1"
-            output="$2"
-
-
-            mihomo convert-ruleset domain yaml "$input" "$output"
-
-          }
-
-
-
-
-
-          make_ip_yaml_mrs()
-          {
-
-            input="$1"
-            output="$2"
-
-
-            mihomo convert-ruleset ipcidr yaml "$input" "$output"
-
-          }
-
-
-
-
-
-
-          # Operator IP
-
-          for file in source/*.txt
-
-          do
-
+          # ==========================================
+          # 7. 生成运营商规则 (Clash + Surge + Mihomo)
+          # ==========================================
+          for file in source/operators/*.txt; do
             name=$(basename "$file" .txt)
 
+            # Clash YAML
+            echo "# generated by github actions" > "rule_script/Clash/China-Operator_IP/${name}.yaml"
+            echo "payload:" >> "rule_script/Clash/China-Operator_IP/${name}.yaml"
+            awk '{print "  - " $0}' "$file" >> "rule_script/Clash/China-Operator_IP/${name}.yaml"
 
-            echo "Generate ${name}"
+            # Surge RULE-SET
+            to_surge_ip_ruleset "$file" "rule_script/Surge/China-Operator_IP/${name}.list"
 
-
-
-            make_yaml \
-            "$file" \
-            "rule_script/Clash/China-Operator_IP/${name}.yaml"
-
-
-
-
-            if [[ "$name" == *6* ]]
-            then
-
-              make_list \
-              "$file" \
-              "rule_script/Surge/China-Operator_IP/${name}.list" \
-              "IP-CIDR6"
-
-            else
-
-              make_list \
-              "$file" \
-              "rule_script/Surge/China-Operator_IP/${name}.list" \
-              "IP-CIDR"
-
-            fi
-
-
-
-            make_ip_mrs \
-            "$file" \
-            "rule_script/Mihomo/China-Operator_IP/${name}.mrs"
-
-
+            # Mihomo MRS
+            echo "payload:" > temp.yaml
+            awk '{print "  - " $0}' "$file" >> temp.yaml
+            mihomo convert-ruleset ipcidr yaml temp.yaml "rule_script/Mihomo/China-Operator_IP/${name}.mrs"
+            rm -f temp.yaml
           done
 
+          # ==========================================
+          # 8. 生成中国大陆总规则 (Mihomo MRS + Surge)
+          # ==========================================
+          # China Domain
+          echo "payload:" > temp.yaml
+          awk '{print "  - \x27" $0 "\x27"}' source/cn/ChinaMax_Domain.txt >> temp.yaml
+          mihomo convert-ruleset domain yaml temp.yaml rule_script/Mihomo/China_Domain/ChinaMax_Domain.mrs
+          rm -f temp.yaml
+          to_surge_domain_set source/cn/ChinaMax_Domain.txt rule_script/Surge/China_Domain/ChinaMax_Domain.list
 
+          # China IP
+          echo "payload:" > temp.yaml
+          awk '{print "  - " $0}' source/cn/ChinaMax_IP.txt >> temp.yaml
+          mihomo convert-ruleset ipcidr yaml temp.yaml rule_script/Mihomo/China_IP/ChinaMax_IP.mrs
+          rm -f temp.yaml
+          to_surge_ip_ruleset source/cn/ChinaMax_IP.txt rule_script/Surge/China_IP/ChinaMax_IP.list
 
+          # ==========================================
+          # 9. 生成海外服务 Surge 规则 (Domain + IP)
+          # ==========================================
+          for file in source/services_domain/*.txt; do
+            [ -s "$file" ] || continue
+            name=$(basename "$file" .txt)
+            to_surge_domain_set "$file" "rule_script/Surge/Domain/${name}.list"
+          done
 
+          for file in source/services_ip/*.txt; do
+            [ -s "$file" ] || continue
+            name=$(basename "$file" .txt)
+            to_surge_ip_ruleset "$file" "rule_script/Surge/IP/${name}.list"
+          done
 
-
-          # ChinaMax Domain
-
-          echo "Generate ChinaMax_Domain.mrs"
-
-
-          make_domain_mrs \
-          source/ChinaMax_Domain.yaml \
-          rule_script/Mihomo/China_Domain/ChinaMax_Domain.mrs
-
-
-
-
-
-
-          # ChinaMax IP
-
-          echo "Generate ChinaMax_IP.mrs"
-
-
-          make_ip_yaml_mrs \
-          source/ChinaMax_IP.yaml \
-          rule_script/Mihomo/China_IP/ChinaMax_IP.mrs
-
-
-
-
-
+          # 清理临时源目录，避免推送冗余文件
+          rm -rf source
 
       - name: Commit changes
         run: |
-
-          if [[ -n "$(git status --porcelain)" ]]
-
-          then
-
+          if [[ -n "$(git status --porcelain)" ]]; then
             git add .
-
-
-            git commit \
-            -m "Update mihomo IP and domain rules $(date -u +'%Y-%m-%d')" \
-            || true
-
-
+            git commit -m "Update mihomo and Surge IP/domain rules $(date -u +'%Y-%m-%d')" || true
             git push
-
-
           else
-
             echo "No changes."
-
           fi
